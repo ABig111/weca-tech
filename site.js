@@ -41,6 +41,8 @@ let slide=0;
 const ticks=all('.ticks button');
 function show(n){
   slide=(n+messages.length)%messages.length;
+  const photo=all('.art img')[slide];
+  if(photo.dataset.src&&!photo.hasAttribute('src'))photo.src=photo.dataset.src;
   $('#home').dataset.slide=slide;
   $('#current').textContent='0'+(slide+1);
   select(ticks,slide);
@@ -95,7 +97,7 @@ const source=(page,last)=>'<a class="source" href="WECA.pdf#page='+page+'" targe
 function partView(index){
   const item=parts[index];
   const params=Object.entries(item.groups).map(([group,rows])=>'<h4>'+group+'</h4><dl>'+rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>').join('');
-  return '<div class="showcase"><div class="preview"><h3>'+item.title+'</h3><img src="assets/part'+item.page+'.webp" alt="'+item.tag+'"><p>'+item.desc+'。</p>'+source(item.page)+'</div><div class="specs">'+params+'</div></div>';
+  return '<div class="showcase"><div class="preview"><h3>'+item.title+'</h3><img src="assets/part'+item.page+'-hd.webp" alt="'+item.tag+'"><p>'+item.desc+'。</p>'+source(item.page)+'</div><div class="specs">'+params+'</div></div>';
 }
 function customView(index){
   const rows=custom[index],page=22+index;
@@ -116,9 +118,51 @@ function renderCatalog(tab){
     chosen[tab]=i;
     select(buttons,i);
     $('#detail').innerHTML=tab===0?partView(i):customView(i);
+    enablePhotoZoom();
   }
   buttons.forEach((b,i)=>b.onclick=()=>choose(i));
   choose(chosen[tab]);
 }
 tabs.forEach((t,i)=>t.onclick=()=>renderCatalog(i));
+const viewer=$('#picture'), frame=$('.viewer-frame'), full=frame.querySelector('img');
+let trigger;
+function magnify(){
+  const big=frame.classList.toggle('large');
+  $('#zoom').textContent=big?'还原':'放大';
+  $('#zoom').setAttribute('aria-pressed',String(big));
+  $('#zoom-help').textContent=big?'滑动查看细节':'点按图片放大';
+  if(big){
+    frame.style.setProperty('--full',Math.max(frame.clientWidth,Math.min(frame.clientWidth*2.5,full.naturalWidth||1200))+'px');
+    frame.scrollLeft=(frame.scrollWidth-frame.clientWidth)/2;
+    frame.scrollTop=(frame.scrollHeight-frame.clientHeight)/2;
+  }
+}
+$('#zoom').onclick=full.onclick=magnify;
+$('#dismiss').onclick=()=>viewer.close();
+viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close()});
+viewer.onclose=()=>{
+  if(frame.classList.contains('large'))magnify();
+  full.removeAttribute('src');
+  trigger?.focus({preventScroll:true});
+};
+function enablePhotoZoom(){
+  for(const img of all('.preview img,.custom img,.systems img')){
+    if(img.closest('button'))continue;
+    const b=document.createElement('button');
+    b.className='photo';
+    b.setAttribute('aria-label','查看大图，'+img.alt);
+    img.replaceWith(b);
+    b.append(img);
+    b.insertAdjacentHTML('beforeend','<span class="expand">'+icon('ZoomIn')+'</span>');
+    b.onclick=()=>{
+      trigger=b;
+      $('#picture-title').textContent=img.alt;
+      full.alt=img.alt;
+      full.src=img.currentSrc||img.src;
+      viewer.showModal();
+    };
+  }
+}
+enablePhotoZoom();
+
 renderCatalog(0);
